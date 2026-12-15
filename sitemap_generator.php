@@ -54,45 +54,7 @@ foreach ($canonical_names as $book) {
 }
 
 // ---------------------------------------------------------------------------
-// 2) Doctrine wiki URLs (/doctrine/...)
-// The wiki is the standalone static site deployed beside this app and served at
-// real per-page URLs by doctrine-render.php. Walk every .html page and emit its
-// public URL so each doctrine/person/argument page is discoverable. (Same root
-// resolution as doctrine-render.php.)
-// ---------------------------------------------------------------------------
-$doctrine_root = null;
-foreach ([
-    __DIR__ . '/../doctrine-database',
-    __DIR__ . '/../doctrine-database/docs',
-] as $cand) {
-    if (is_file($cand . '/index.html')) { $doctrine_root = realpath($cand); break; }
-}
-
-$doctrine_count = 0;
-if ($doctrine_root !== null) {
-    $pages = []; // relative path => mtime
-    $it = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($doctrine_root, FilesystemIterator::SKIP_DOTS)
-    );
-    foreach ($it as $file) {
-        if (!$file->isFile() || strtolower($file->getExtension()) !== 'html') {
-            continue;
-        }
-        $rel = substr($file->getPathname(), strlen($doctrine_root) + 1);
-        $rel = str_replace(DIRECTORY_SEPARATOR, '/', $rel);
-        $pages[$rel] = $file->getMTime();
-    }
-    ksort($pages);
-    foreach ($pages as $rel => $mtime) {
-        // The home page's canonical URL is /doctrine/ (not /doctrine/index.html).
-        $loc = ($rel === 'index.html') ? "$base_url/doctrine/" : "$base_url/doctrine/$rel";
-        addUrl($sitemap, $loc, date('Y-m-d', $mtime), 'monthly', '0.7');
-        $doctrine_count++;
-    }
-}
-
-// ---------------------------------------------------------------------------
-// 3) Writings URLs (/by_father.php?file=...)
+// 2) Writings URLs (/by_father.php?file=...)
 // The standardized Writings-Database corpus is deployed beside this app and
 // served at real per-page URLs by by_father.php. Walk every writing (HTML, plus the
 // PDF-only works, which by_father.php renders as a page embedding the PDF) and
@@ -159,7 +121,6 @@ file_put_contents(__DIR__ . '/sitemap.xml', $sitemap);
 
 echo "Sitemap generated successfully!" . PHP_EOL;
 echo "  Bible URLs:    $bible_count" . PHP_EOL;
-echo "  Doctrine URLs: $doctrine_count" . ($doctrine_root === null ? " (wiki not found beside app)" : "") . PHP_EOL;
 echo "  Writings URLs: $writings_count" . ($writings_root === null ? " (corpus not found beside app)" : "") . PHP_EOL;
 if ($missing) {
     echo "  WARNING: in book_names.json but no chapter count: " . implode(', ', $missing) . PHP_EOL;

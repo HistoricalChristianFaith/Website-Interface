@@ -19,7 +19,7 @@
     <meta name="theme-color" content="#080d15">
     <link rel="manifest" href="/manifest.json">
     <title>Historical Christian Faith — the early Christian witnesses, searchable</title>
-    <meta name="description" content="Three public-domain databases of the early Christian witnesses — their writings, their commentary verse by verse, and doctrine traced across the centuries. Free to read, search, and build upon.">
+    <meta name="description" content="Two public-domain databases of the early Christian witnesses — their writings, and their commentary verse by verse. Free to read, search, and build upon.">
     <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
     <link href="/bible-view.css?v=4" rel="stylesheet">
     <style>
@@ -316,9 +316,9 @@
             <div class="eyebrow">Historical Christian Faith</div>
             <h1>The Church, spread out through all time</h1>
             <hr class="rule">
-            <p class="lead">Ask what the earliest Christians said about a single verse &mdash; or a whole doctrine &mdash; and read their own answer. Three databases lie behind this site, opened across its pages to be searched and read.</p>
-            <p class="lead">A <strong><a href="/by_father.php">writings</a></strong> library of public-domain translations of the Fathers. A <strong><a href="/john/3/16">commentaries</a></strong> database, those same writings resolved down to the individual verses they touch, so you can ask what the early church said about a single line &mdash; or <a href="/random">open one at random</a>. And a <strong><a href="/doctrine/">doctrine</a></strong> database, which traces a belief across the centuries, earliest witness first, and sets out where its readings are disputed.</p>
-            <p class="lead">And they are not sealed behind it. All three databases are released into the public domain and built in the open &mdash; the <strong><a href="https://github.com/HistoricalChristianFaith/Writings-Database" target="_blank" rel="noopener">writings</a></strong>, <strong><a href="https://github.com/HistoricalChristianFaith/Commentaries-Database" target="_blank" rel="noopener">commentaries</a></strong>, and <strong><a href="https://github.com/HistoricalChristianFaith/Doctrine-Database" target="_blank" rel="noopener">doctrine</a></strong> repositories &mdash; free for anyone to download, build upon, or contribute to.</p>
+            <p class="lead">Ask what the earliest Christians said about a single verse, and read their own answer. Two databases lie behind this site, opened across its pages to be searched and read.</p>
+            <p class="lead">A <strong><a href="/by_father.php">writings</a></strong> library of public-domain translations of the Fathers. And a <strong><a href="/john/3/16">commentaries</a></strong> database, those same writings resolved down to the individual verses they touch, so you can ask what the early church said about a single line &mdash; or <a href="/random">open one at random</a>.</p>
+            <p class="lead">And they are not sealed behind it. Both databases are released into the public domain and built in the open &mdash; the <strong><a href="https://github.com/HistoricalChristianFaith/Writings-Database" target="_blank" rel="noopener">writings</a></strong> and <strong><a href="https://github.com/HistoricalChristianFaith/Commentaries-Database" target="_blank" rel="noopener">commentaries</a></strong> repositories &mdash; free for anyone to download, build upon, or contribute to.</p>
         </section>
 
         <div class="divider" role="separator" aria-hidden="true"><span class="divider-mark"></span></div>

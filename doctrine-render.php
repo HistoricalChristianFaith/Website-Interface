@@ -22,6 +22,11 @@ const DOCTRINE_URL_BASE = '/doctrine/'; // public mount; must match the .htacces
 const CSS_VERSION       = '4';          // bible-view.css?v=… (keep in step with the rest of the site)
 const HEADER_PX         = 60;           // sticky .hcf-header height to clear (56px + a little)
 
+// The wiki is unlisted for now: reachable by direct link, but not linked from the site or
+// in the sitemap. noindex drops it from search results. (Don't also Disallow /doctrine/ in
+// robots.txt — crawlers would then never see this header.)
+header('X-Robots-Tag: noindex');
+
 /** Insert $insert immediately after the first match of $pattern; prepend if no match. */
 function insert_after(string $haystack, string $pattern, string $insert): string {
     if (preg_match($pattern, $haystack, $m, PREG_OFFSET_CAPTURE)) {
