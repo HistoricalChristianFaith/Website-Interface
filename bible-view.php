@@ -65,6 +65,86 @@ function getBibleText($book, $chapter, $verse) {
     return $output;
 }
 
+// ---- AI verse summaries (verse_summary table, from the Commentaries-Database Summary/ folder)
+
+// Older data.sqlite files have no verse_summary table: show no summaries rather than fail.
+function hasSummaries() {
+    global $commentarydb;
+    static $has = null;
+    if ($has === null) {
+        $has = (bool)$commentarydb->querySingle("SELECT 1 FROM sqlite_master WHERE type='table' AND name='verse_summary'");
+    }
+    return $has;
+}
+
+// Summaries overlapping the verse (a range summary such as Numbers 21:8-9 shows on both verses),
+// or every summary in the chapter, in verse order.
+function getSummaries($book, $chapter, $verse) {
+    global $commentarydb;
+    if (!hasSummaries()) {
+        return [];
+    }
+    $statement = $commentarydb->prepare("SELECT * FROM verse_summary WHERE book = :book AND location_end >= :start AND location_start < :end ORDER BY location_start ASC");
+    $statement->bindValue(':book', $book);
+    if ($verse && $verse != 'all') {
+        $statement->bindValue(':start', ($chapter * 1000000) + $verse);
+        $statement->bindValue(':end', ($chapter * 1000000) + $verse + 1);
+    } else {
+        $statement->bindValue(':start', $chapter * 1000000);
+        $statement->bindValue(':end', ($chapter + 1) * 1000000);
+    }
+    $result = $statement->execute();
+    $rows = [];
+    while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+        $rows[] = $row;
+    }
+    return $rows;
+}
+
+// The summary text is a small markdown subset. Escape everything first, then allow only:
+// [Name](#c-<quote_hash>) links, **bold**, *italic*, and blank-line paragraphs. A link whose
+// commentary is not on this page (a range summary seen from one of its verses) goes to the chapter page.
+function renderSummaryText($txt, $presentHashes, $chapterUrl) {
+    $t = htmlspecialchars(trim($txt), ENT_QUOTES);
+    $t = preg_replace_callback('/\[([^\]]+)\]\(#c-([0-9a-f]{16})\)/', function ($m) use ($presentHashes, $chapterUrl) {
+        $href = isset($presentHashes[$m[2]]) ? '#c-' . $m[2] : $chapterUrl . '#c-' . $m[2];
+        return '<a href="' . $href . '" class="vsum-cite">' . $m[1] . '</a>';
+    }, $t);
+    $t = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $t);
+    $t = preg_replace('/(?<![\*\w])\*(?!\s)(.+?)(?<!\s)\*(?!\*)/s', '<em>$1</em>', $t);
+    $out = '';
+    foreach (preg_split('/\n\s*\n/', $t) as $para) {
+        $para = trim(preg_replace('/\s*\n\s*/', ' ', $para));
+        if ($para === '') {
+            continue;
+        }
+        $isFooter = preg_match('/^<em>.*<\/em>$/s', $para) && substr_count($para, '<em>') === 1;
+        $out .= $isFooter ? '<p class="vsum-foot">' . $para . '</p>' : '<p>' . $para . '</p>';
+    }
+    return $out;
+}
+
+function renderSummaryBlock($s, $presentHashes, $chapterUrl, $showRef) {
+    global $currentBook;
+    $cs = intval($s['location_start'] / 1000000);
+    $vs = $s['location_start'] - $cs * 1000000;
+    $ce = intval($s['location_end'] / 1000000);
+    $ve = $s['location_end'] - $ce * 1000000;
+    $ref = htmlspecialchars($currentBook . ' ' . normalize_verse($cs, $vs, $ce, $ve));
+    $out = '<details class="vsum">';
+    $out .= '<summary><span class="vsum-label">Summary</span>';
+    if ($showRef) {
+        $out .= '<span class="vsum-ref">' . $ref . '</span>';
+    }
+    $out .= '<span class="vsum-toggle" aria-hidden="true"></span></summary>';
+    $out .= '<div class="vsum-body">';
+    $out .= renderSummaryText($s['txt'], $presentHashes, $chapterUrl);
+    $out .= '</div></details>';
+    return $out;
+}
+
+// Returns [summary html, commentaries html]. On a verse page the summary goes above the
+// Commentaries heading; on a chapter page each summary sits just before its verse's commentaries.
 function getCommentaries($book, $chapter, $verse) {
     global $commentarydb, $currentBook;
     // Single verse: chronological. Whole chapter: by verse, then chronological within a verse.
@@ -83,8 +163,32 @@ function getCommentaries($book, $chapter, $verse) {
     $statement->bindValue(':end', $end_filter);
     $result = $statement->execute();
 
-    $output = '';
+    $rows = [];
+    $presentHashes = [];
     while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+        $rows[] = $row;
+        if (!empty($row['quote_hash'])) {
+            $presentHashes[$row['quote_hash']] = true;
+        }
+    }
+    $summaries = getSummaries($book, $chapter, $verse);
+    $chapterUrl = '/' . rawurlencode($book) . '/' . (int)$chapter . '/all';
+    $isChapterPage = !($verse && $verse != 'all');
+
+    $summaryHtml = '';
+    if (!$isChapterPage) {
+        foreach ($summaries as $s) {
+            $summaryHtml .= renderSummaryBlock($s, $presentHashes, $chapterUrl, $s['location_start'] != $s['location_end']);
+        }
+    }
+
+    $output = '';
+    $seenHashes = [];
+    $pending = $isChapterPage ? $summaries : [];
+    foreach ($rows as $row) {
+        while ($pending && $pending[0]['location_start'] <= $row['location_start']) {
+            $output .= renderSummaryBlock(array_shift($pending), $presentHashes, $chapterUrl, true);
+        }
         $year = $row['ts'];
         $chapter_start = intval($row['location_start'] / 1000000);
         $verse_start = $row['location_start'] - ($chapter_start * 1000000);
@@ -92,7 +196,17 @@ function getCommentaries($book, $chapter, $verse) {
         $verse_end = $row['location_end'] - ($chapter_end * 1000000);
         $verse_string = normalize_verse($chapter_start, $verse_start, $chapter_end, $verse_end);
 
-        $output .= '<article class="commentary">';
+        // Summaries link to a commentary as #c-<quote_hash>; the first card with that text gets the id.
+        $qh = isset($row['quote_hash']) ? $row['quote_hash'] : '';
+        $anchor = '';
+        if ($qh !== '') {
+            $anchor = ' data-qh="' . htmlspecialchars($qh) . '"';
+            if (!isset($seenHashes[$qh])) {
+                $anchor .= ' id="c-' . htmlspecialchars($qh) . '"';
+                $seenHashes[$qh] = true;
+            }
+        }
+        $output .= '<article class="commentary"' . $anchor . '>';
         $output .= '<div class="cmt-head">';
         if (!empty($row['wiki_url'])) {
             $output .= '<span class="father"><a href="' . htmlspecialchars($row['wiki_url']) . '" target="_blank">' . htmlspecialchars($row['father_name']) . '</a></span>';
@@ -114,11 +228,14 @@ function getCommentaries($book, $chapter, $verse) {
         }
         $output .= '</article>';
     }
+    foreach ($pending as $s) {
+        $output .= renderSummaryBlock($s, $presentHashes, $chapterUrl, true);
+    }
 
     if (!$output) {
         $output = '<div class="commentary"><div class="body" style="color:var(--fg-2)">No commentaries in database for this selection.</div></div>';
     }
-    return $output;
+    return [$summaryHtml, $output];
 }
 
 $prevChapter = $currentChapter > 1 ? $currentChapter - 1 : null;
@@ -259,6 +376,40 @@ $pageTitle = $currentBook . ' ' . $currentChapter . ($currentVerse !== 'all' ? '
   .commentary .src .src-link:hover { text-decoration-color: var(--gold); color: oklch(0.88 0.13 75); }
   .commentary .src .src-link::after { content: '↗'; font-style: normal; font-size: 10px; margin-left: 4px; opacity: 0.7; }
   .commentary .src .src-title { font-style: italic; color: var(--fg-2); }
+  .commentary { scroll-margin-top: 72px; }
+  .commentary.flash { animation: cmt-flash 2.2s ease-out; }
+  @keyframes cmt-flash { from { background: var(--gold-soft); } to { background: transparent; } }
+
+  /* AI verse summary: a collapsed box, set apart from the fathers' commentaries */
+  .vsum {
+    border: 1px solid var(--gold-line); background: var(--gold-soft); border-radius: 4px;
+    padding: 0 14px; margin: 0 0 22px;
+  }
+  .v1-section .commentary + .vsum, .v1-section .vsum + .vsum { margin-top: 14px; }
+  .vsum > summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
+    padding: 11px 0; font-family: var(--sans); font-size: 10.5px; font-weight: 600;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg-1);
+  }
+  .vsum > summary::-webkit-details-marker { display: none; }
+  .vsum > summary:hover { color: var(--fg-0); }
+  .vsum-label { color: var(--gold); }
+  .vsum-ref { color: var(--fg-1); letter-spacing: 0.08em; }
+  .vsum-toggle { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--gold); }
+  .vsum-toggle::after { content: '+'; }
+  .vsum[open] .vsum-toggle::after { content: '\2212'; }
+  .vsum-body {
+    font-family: var(--serif); font-size: 14px; line-height: 1.65; color: var(--fg-0);
+    text-wrap: pretty; padding: 2px 0 6px; border-top: 1px solid var(--gold-line);
+  }
+  .vsum-body p { margin: 12px 0; }
+  .vsum-body strong { color: var(--fg-0); font-weight: 600; }
+  .vsum-body .vsum-foot { font-size: 12.5px; color: var(--fg-2); }
+  .vsum-body a.vsum-cite {
+    color: var(--gold); text-decoration: underline; text-decoration-color: var(--gold-line);
+    text-underline-offset: 3px; text-decoration-thickness: 1px;
+  }
+  .vsum-body a.vsum-cite:hover { text-decoration-color: var(--gold); }
 
   /* Layout */
   .v1-shell { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 56px); }
@@ -376,12 +527,14 @@ $pageTitle = $currentBook . ' ' . $currentChapter . ($currentVerse !== 'all' ? '
 
     <?= $pager_html ?>
 
+    <?php list($summaryHtml, $commentariesHtml) = getCommentaries($formattedCurrentBook, $currentChapter, $currentVerse); ?>
     <div class="v1-section">
+      <?= $summaryHtml ?>
       <div class="v1-section-title">
         <span>Commentaries</span>
         <span class="rule"></span>
       </div>
-      <?= getCommentaries($formattedCurrentBook, $currentChapter, $currentVerse) ?>
+      <?= $commentariesHtml ?>
     </div>
 
     <?= $pager_html ?>
@@ -424,6 +577,27 @@ document.querySelectorAll('.commentary .body').forEach(body => {
     });
     body.insertAdjacentElement('afterend', link);
   }
+});
+
+// A summary link (#c-<quote_hash>) opens its commentary: expand Read More, scroll to it, flash it.
+function openHashTarget() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!id.startsWith('c-')) return;
+  const card = document.getElementById(id);
+  if (!card) return;
+  const more = card.querySelector('.read-more');
+  if (more) more.click();
+  card.classList.remove('flash');
+  void card.offsetWidth;
+  card.classList.add('flash');
+  card.scrollIntoView({ block: 'start' });
+}
+window.addEventListener('hashchange', openHashTarget);
+window.addEventListener('load', openHashTarget);
+document.querySelectorAll('.vsum-body a.vsum-cite[href^="#c-"]').forEach(a => {
+  a.addEventListener('click', e => {
+    if (location.hash === a.getAttribute('href')) { e.preventDefault(); openHashTarget(); }
+  });
 });
 
 const hamburger = document.querySelector('.hcf-hamburger');
