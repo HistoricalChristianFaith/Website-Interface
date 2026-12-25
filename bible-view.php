@@ -132,7 +132,7 @@ function renderSummaryBlock($s, $presentHashes, $chapterUrl, $showRef) {
     $ve = $s['location_end'] - $ce * 1000000;
     $ref = htmlspecialchars($currentBook . ' ' . normalize_verse($cs, $vs, $ce, $ve));
     $out = '<details class="vsum">';
-    $out .= '<summary><span class="vsum-label">Summary</span>';
+    $out .= '<summary><span class="vsum-label">AI Summary</span>';
     if ($showRef) {
         $out .= '<span class="vsum-ref">' . $ref . '</span>';
     }
@@ -143,7 +143,7 @@ function renderSummaryBlock($s, $presentHashes, $chapterUrl, $showRef) {
     return $out;
 }
 
-// Returns [summary html, commentaries html]. On a verse page the summary goes above the
+// Returns [summary html, commentaries html]. On a verse page the summary goes just under the
 // Commentaries heading; on a chapter page each summary sits just before its verse's commentaries.
 function getCommentaries($book, $chapter, $verse) {
     global $commentarydb, $currentBook;
@@ -380,34 +380,36 @@ $pageTitle = $currentBook . ' ' . $currentChapter . ($currentVerse !== 'all' ? '
   .commentary.flash { animation: cmt-flash 2.2s ease-out; }
   @keyframes cmt-flash { from { background: var(--gold-soft); } to { background: transparent; } }
 
-  /* AI verse summary: a collapsed box, set apart from the fathers' commentaries */
+  /* AI verse summary: a collapsed box in neutral greys, so the gold stays with the fathers' commentaries */
   .vsum {
-    border: 1px solid var(--gold-line); background: var(--gold-soft); border-radius: 4px;
-    padding: 0 14px; margin: 0 0 22px;
+    border: 1px solid var(--line); background: var(--bg-1); border-radius: 4px;
+    padding: 0 14px; margin: 0 0 14px;
   }
-  .v1-section .commentary + .vsum, .v1-section .vsum + .vsum { margin-top: 14px; }
+  .commentary + .vsum { margin-top: 14px; }
+  .vsum + .commentary { border-top: 0; }
   .vsum > summary {
     list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
     padding: 11px 0; font-family: var(--sans); font-size: 10.5px; font-weight: 600;
     letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg-1);
+    transition: color 0.15s;
   }
   .vsum > summary::-webkit-details-marker { display: none; }
   .vsum > summary:hover { color: var(--fg-0); }
-  .vsum-label { color: var(--gold); }
-  .vsum-ref { color: var(--fg-1); letter-spacing: 0.08em; }
-  .vsum-toggle { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--gold); }
+  .vsum-ref { color: var(--fg-2); letter-spacing: 0.08em; }
+  .vsum-toggle { margin-left: auto; font-family: var(--mono); font-size: 13px; }
   .vsum-toggle::after { content: '+'; }
   .vsum[open] .vsum-toggle::after { content: '\2212'; }
   .vsum-body {
-    font-family: var(--serif); font-size: 14px; line-height: 1.65; color: var(--fg-0);
-    text-wrap: pretty; padding: 2px 0 6px; border-top: 1px solid var(--gold-line);
+    font-family: var(--sans); font-size: 13px; line-height: 1.6; color: var(--fg-1);
+    text-wrap: pretty; padding: 12px 0 14px; border-top: 1px solid var(--line);
   }
-  .vsum-body p { margin: 12px 0; }
-  .vsum-body strong { color: var(--fg-0); font-weight: 600; }
-  .vsum-body .vsum-foot { font-size: 12.5px; color: var(--fg-2); }
+  .vsum-body p { margin: 0 0 10px; }
+  .vsum-body p:last-child { margin-bottom: 0; }
+  .vsum-body strong { font-weight: 600; }
+  .vsum-body .vsum-foot { font-size: 12px; color: var(--fg-2); }
   .vsum-body a.vsum-cite {
-    color: var(--gold); text-decoration: underline; text-decoration-color: var(--gold-line);
-    text-underline-offset: 3px; text-decoration-thickness: 1px;
+    color: inherit; text-decoration: underline; text-decoration-color: var(--fg-3);
+    text-underline-offset: 3px; text-decoration-thickness: 1px; transition: text-decoration-color 0.15s;
   }
   .vsum-body a.vsum-cite:hover { text-decoration-color: var(--gold); }
 
@@ -529,11 +531,11 @@ $pageTitle = $currentBook . ' ' . $currentChapter . ($currentVerse !== 'all' ? '
 
     <?php list($summaryHtml, $commentariesHtml) = getCommentaries($formattedCurrentBook, $currentChapter, $currentVerse); ?>
     <div class="v1-section">
-      <?= $summaryHtml ?>
       <div class="v1-section-title">
         <span>Commentaries</span>
         <span class="rule"></span>
       </div>
+      <?= $summaryHtml ?>
       <?= $commentariesHtml ?>
     </div>
 
