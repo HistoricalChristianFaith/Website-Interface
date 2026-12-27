@@ -1,5 +1,13 @@
 RewriteEngine On
 
+# The iPhone app asks here for its newest data. The answer is a file that the "Publish app data"
+# workflow of Commentaries-Database writes, so new data never needs a change to this site.
+# Must stay the first rule, temporary (302) and uncached: phones have this address built in.
+RewriteRule ^app/v1/manifest\.json$ https://raw.githubusercontent.com/HistoricalChristianFaith/Commentaries-Database/app-data/v1/manifest.json [R=302,L,E=APP_MANIFEST:1]
+<IfModule mod_headers.c>
+  Header always set Cache-Control "no-store" env=APP_MANIFEST
+</IfModule>
+
 # The about content now lives on the homepage ("/"), so send the old /about
 # URL there with a permanent redirect (preserves any inbound links / bookmarks).
 RewriteRule ^about$ / [R=301,L]
