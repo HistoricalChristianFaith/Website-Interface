@@ -8,6 +8,10 @@ RewriteRule ^app/v1/manifest\.json$ https://raw.githubusercontent.com/Historical
   Header always set Cache-Control "no-store" env=APP_MANIFEST
 </IfModule>
 
+# The databases and update_db.php's own files are read by PHP only, never downloaded.
+# (The commentaries database is available from the Commentaries-Database GitHub release.)
+RewriteRule \.(sqlite|lock|stamp)$ - [F,NC]
+
 # The about content now lives on the homepage ("/"), so send the old /about
 # URL there with a permanent redirect (preserves any inbound links / bookmarks).
 RewriteRule ^about$ / [R=301,L]
