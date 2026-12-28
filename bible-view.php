@@ -101,12 +101,29 @@ function getSummaries($book, $chapter, $verse) {
     return $rows;
 }
 
+// Whether any commentary has this text. One can be removed after a summary that cites it was written.
+function commentaryExists($quoteHash) {
+    global $commentarydb;
+    static $statement = null;
+    if ($statement === null) {
+        $statement = $commentarydb->prepare('SELECT 1 FROM commentary WHERE quote_hash = :hash LIMIT 1');
+    }
+    $statement->bindValue(':hash', $quoteHash);
+    $exists = $statement->execute()->fetchArray() !== false;
+    $statement->reset();
+    return $exists;
+}
+
 // The summary text is a small markdown subset. Escape everything first, then allow only:
 // [Name](#c-<quote_hash>) links, **bold**, *italic*, and blank-line paragraphs. A link whose
 // commentary is not on this page (a range summary seen from one of its verses) goes to the chapter page.
+// One whose commentary has been removed is just the name.
 function renderSummaryText($txt, $presentHashes, $chapterUrl) {
     $t = htmlspecialchars(trim($txt), ENT_QUOTES);
     $t = preg_replace_callback('/\[([^\]]+)\]\(#c-([0-9a-f]{16})\)/', function ($m) use ($presentHashes, $chapterUrl) {
+        if (!isset($presentHashes[$m[2]]) && !commentaryExists($m[2])) {
+            return $m[1];
+        }
         $href = isset($presentHashes[$m[2]]) ? '#c-' . $m[2] : $chapterUrl . '#c-' . $m[2];
         return '<a href="' . $href . '" class="vsum-cite">' . $m[1] . '</a>';
     }, $t);
